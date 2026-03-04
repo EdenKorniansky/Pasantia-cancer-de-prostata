@@ -1,0 +1,17 @@
+# Carpetas de datos (no subir matrices)
+raw_data/
+data/
+results/
+
+# Archivos pesados
+*.zip
+*.mp4
+*.fastq
+*.bam
+*.gz
+*.rds
+*.RData
+
+# R temporales
+.Rhistory
+.Rproj.user/
