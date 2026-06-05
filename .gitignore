@@ -14,4 +14,8 @@ results/
 
 # R temporales
 .Rhistory
+.Rproj.user/MyPortfolio/
+PracticaGitHub/
+GSE229904/tablas/PRAD.Merge_rnaseqv2__illuminahiseq_RSEM/
 .Rproj.user/
+**/.Rproj.user/
