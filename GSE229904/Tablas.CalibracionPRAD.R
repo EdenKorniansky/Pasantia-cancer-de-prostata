@@ -1,13 +1,10 @@
 #PARA LA CALIBRACION NECESITO UNA TABLA CON LOS SCARHRD DE LOS PACIENTES Y OTRA CON SU EXPRESION GENETICA
 
 
-#PARA LA TABLA DE SCARHRD ANALOGA A OV_HRD:
+#PARTE 1: PARA LA TABLA DE SCARHRD ANALOGA A OV_HRD:
 # La tabla de analisis de scarHRD en pacientes pan-cancer se obtuvo del paper:
 #https://link.springer.com/article/10.1186/s40364-015-0033-4
 #Se descargo la tabla Additional file 8: Table S1. (download TXT )
-
-
-
 
 # ============================================================
 # PASO 1: Bajar los IDs oficiales de TCGA-PRAD desde GDC
@@ -82,9 +79,7 @@ cat("Media: ", mean(tabla_prad$scarHRD), "\n")
 cat("HRD-high (>=42):", sum(tabla_prad$scarHRD >= 42), "de", nrow(tabla_prad), "\n")
 
 
-# ============================================================
-# PASO 5: Guardar — equivalente al OV_HRD.csv
-# ============================================================
+
 # ============================================================
 # PASO 5: Guardar — equivalente al OV_HRD.csv
 # ============================================================
@@ -107,8 +102,8 @@ write.csv(
   row.names = TRUE
 )
 
-
-
+saveRDS(PRAD_HRD,
+        "C:/Users/edenk/OneDrive/Pasantía Cáncer de Próstata/GSE229904/tablas/PRAD_HRD.rds")
 
 
 #PARA LA TABLA DE EXPRESION GENETICA ANALOGA A TCGA_OV_DEG_test.ENSG.drop.csv (back_data)
@@ -139,12 +134,11 @@ cat("Dimensiones originales:", dim(TCGA_PRAD_x), "\n")  # genes x pacientes
 
 cat("Primeros IDs:", colnames(TCGA_PRAD_x)[1:5], "\n")
 
-TCGA_PRAD_f <- read.delim("C:/Users/edenk/OneDrive/PASANT~1/GSE229~1/tablas/GDACBR~1.0/GDACBR~1.0/PRADRN~1.TXT", header=FALSE)
+TCGA_PRAD_f <- read.delim("C:/Users/edenk/OneDrive/Pasantía Cáncer de Próstata/GSE229904/tablas/TCGA_PRAD_firebrowse/PRAD.rnaseqv2__illuminahiseq_RSEM.txt", header=FALSE)
 
 cat("Dimensiones originales:", dim(TCGA_PRAD_f), "\n")  # genes x pacientes
 
 cat("Primeros IDs:", colnames(TCGA_PRAD_f)[1:5], "\n")
-
 
 # PASO 1: Usar fila 1 como colnames
 colnames(TCGA_PRAD_f) <- as.character(TCGA_PRAD_f[1, ])
@@ -153,25 +147,43 @@ TCGA_PRAD_f <- TCGA_PRAD_f[-1, ]  # borrar fila 1
 # PASO 2: Borrar fila 2 (metadata gene_id / normalized_count)
 TCGA_PRAD_f <- TCGA_PRAD_f[-1, ]  # ahora la fila 2 original es la fila 1
 
-# PASO 3: Limpiar IDs de genes (?|100130426 → 100130426)
-# La primera columna se llama "Hybridization REF" y tiene los genes
-rownames(TCGA_PRAD_f) <- gsub(".*\\|", "", TCGA_PRAD_f[, "Hybridization REF"])
+# PASO 3: Limpiar IDs de genes
+# Formato ?|entrezID → entrezID
+# Formato SYMBOL|entrezID → SYMBOL|entrezID (dejar intacto)
+
+ids_genes <- TCGA_PRAD_f[, "Hybridization REF"]
+
+ids_genes_limpios <- ifelse(
+  startsWith(ids_genes, "?|"),        # si empieza con ?|
+  gsub("^\\?\\|", "", ids_genes),     # sacar el ?| y dejar solo el entrezID
+  ids_genes                            # sino dejarlo intacto
+)
+
+rownames(TCGA_PRAD_f) <- ids_genes_limpios
 TCGA_PRAD_f <- TCGA_PRAD_f[, -1]  # borrar la columna de genes
 
-#PASO 4: Quedarme con las muestras tumorales. cuarto campo 01-09
-# PASO 1: Usar fila 1 como colnames
-colnames(TCGA_PRAD_f) <- as.character(TCGA_PRAD_f[1, ])
-TCGA_PRAD_f <- TCGA_PRAD_f[-1, ]  # borrar fila 1
 
-# PASO 2: Borrar fila 2 (metadata gene_id / normalized_count)
-TCGA_PRAD_f <- TCGA_PRAD_f[-1, ]
 
-# PASO 3: Limpiar IDs de genes (?|100130426 → 100130426)
-rownames(TCGA_PRAD_f) <- gsub(".*\\|", "", TCGA_PRAD_f[, "Hybridization REF"])
-TCGA_PRAD_f <- TCGA_PRAD_f[, -1]
+# ============================================================
+# PASO 2: Limpiar IDs de columnas
+# TCGA.XJ.A83F.01 → TCGA-XJ-A83F
+# ============================================================
 
-# PASO 4: Quedarse solo con muestras tumorales (4to campo 01-09)
-# Extraer el 4to campo de cada ID
+#PARA XENA
+
+ids_originales <- colnames(TCGA_PRAD_x)
+
+# Reemplazar puntos por guiones y sacar el ultimo bloque
+ids_limpios <- gsub("\\.", "-", ids_originales)         # puntos → guiones
+ids_limpios <- sub("-[^-]*$", "", ids_limpios)           # sacar ultimo bloque (-01)
+
+colnames(TCGA_PRAD_x) <- ids_limpios
+cat("\nPrimeros IDs limpios:", colnames(TCGA_PRAD_x)[1:5], "\n")
+
+
+#PARA FIREBROWSE
+
+#Quedarse solo con muestras tumorales (4to campo 01-09)
 # Formato: TCGA-2A-A8VL-01A-21R-A37L-07
 cuarto_campo <- sapply(colnames(TCGA_PRAD_f), function(x){
   partes <- unlist(strsplit(x, "-"))
@@ -186,41 +198,37 @@ muestras_tumor <- names(cuarto_campo[as.numeric(cuarto_campo) <= 9])
 TCGA_PRAD_f <- TCGA_PRAD_f[, muestras_tumor]
 cat("\nMuestras tras filtrar tumor:", ncol(TCGA_PRAD_f), "\n")
 
-# PASO 5: Truncar a 3 bloques (TCGA-2A-A8VL)
+#Truncar a 3 bloques y verificar duplicados
 ids_3bloques <- sapply(colnames(TCGA_PRAD_f), function(x){
   partes <- unlist(strsplit(x, "-"))
   paste(partes[1:3], collapse = "-")
 })
-cat("\nDuplicados antes de resolver:", sum(duplicated(ids_3bloques)), "\n")
+
+cat("\nDuplicados en 3 bloques:", sum(duplicated(ids_3bloques)), "\n")
+#OJO: hay 1 duplicado!
+# Ver cual es el duplicado
+duplicado <- ids_3bloques[duplicated(ids_3bloques)]
+cat("ID duplicado:", duplicado, "\n")
+
+# Ver las dos muestras que generan ese duplicado
+muestras_duplicadas <- colnames(TCGA_PRAD_f)[ids_3bloques == duplicado]
+cat("Muestras originales duplicadas:\n")
+print(muestras_duplicadas)
+
+#"TCGA-V1-A9O5-06A-11R-A41O-07" "TCGA-V1-A9O5-01A-11R-A41O-07"
+#ME QUEDO CON LA SEGUNDA PORQUE ES 01A, AL PARECER ESTE VALOR APARECIA EN EL CUARTO CAMPO
+
+# Quedarse con 01A (tumor primario) y descartar 06A (metastasis)
+# Aplicar ids_3bloques descartando el duplicado (primer ocurrencia = 06A, segunda = 01A)
+# Como queremos 01A que aparece segundo, descartamos el primero
+
+TCGA_PRAD_f <- TCGA_PRAD_f[, !duplicated(ids_3bloques, fromLast = TRUE)]
+ids_3bloques_final <- ids_3bloques[!duplicated(ids_3bloques, fromLast = TRUE)]
+colnames(TCGA_PRAD_f) <- ids_3bloques_final
+
+cat("Dimensiones finales:", dim(TCGA_PRAD_f), "\n")
 cat("Duplicados:", sum(duplicated(colnames(TCGA_PRAD_f))), "\n")
-
-
-# ============================================================
-# PASO 2: Limpiar IDs de columnas
-# TCGA.XJ.A83F.01 → TCGA-XJ-A83F
-# ============================================================
-
-#Para xena
-
-ids_originales <- colnames(TCGA_PRAD_x)
-
-# Reemplazar puntos por guiones y sacar el ultimo bloque
-ids_limpios <- gsub("\\.", "-", ids_originales)         # puntos → guiones
-ids_limpios <- sub("-[^-]*$", "", ids_limpios)           # sacar ultimo bloque (-01)
-
-colnames(TCGA_PRAD_x) <- ids_limpios
-cat("\nPrimeros IDs limpios:", colnames(TCGA_PRAD_x)[1:5], "\n")
-
-
-#Para firebrowse
-
-# Limpiar IDs de pacientes (quedarse con los 3 primeros bloques)
-# TCGA-2A-A8VL-01A-21R-A37L-07 → TCGA-2A-A8VL
-limpieza_ids <- sapply(colnames(TCGA_PRAD_f), function(x){
-  partes <- unlist(strsplit(x, "-"))
-  paste(partes[1:3], collapse = "-")
-})
-colnames(TCGA_PRAD_f) <- limpieza_ids
+cat("Primeros colnames:", head(colnames(TCGA_PRAD_f), 5), "\n")
 
 saveRDS(TCGA_PRAD_f, 
         "C:/Users/edenk/OneDrive/Pasantía Cáncer de Próstata/GSE229904/tablas/TCGA_PRAD_f.rds")
@@ -236,8 +244,8 @@ PRAD_HRD <- read.csv(
 
 #Para xena
 
-ids_prad_hrd <- PRAD_HRD[[1]]
-
+ids_prad_hrd <- rownames(PRAD_HRD)
+ids_prad_hrd
 
 # Ahora cruzar con TCGA_PRAD_x
 cat("\nPacientes en PRAD_HRD:", length(ids_prad_hrd), "\n")
@@ -257,7 +265,7 @@ PRAD_HRD <- read.csv(
   "C:/Users/edenk/OneDrive/Pasantía Cáncer de Próstata/GSE229904/tablas/PRAD_HRD.csv",
   row.names = 1
 )
-ids_prad_hrd <- PRAD_HRD[[1]]
+ids_prad_hrd <- rownames(PRAD_HRD)
 
 # Ver cuantos coinciden
 cat("\nPacientes en PRAD_HRD:", length(ids_prad_hrd), "\n")
@@ -273,90 +281,155 @@ cat("Dimensiones tras filtrar pacientes:", dim(TCGA_PRAD_filtrado_f), "\n")
 saveRDS(TCGA_PRAD_filtrado_f, 
         "C:/Users/edenk/OneDrive/Pasantía Cáncer de Próstata/GSE229904/tablas/TCGA_PRAD_filtrado_f.rds")
 
+
+
 # ============================================================
-# PASO 4: Filtrar a los 356 genes HRD
+# PASO 4: Normalizacion con DESeq2 TCGA_PRAD_filtrado_f
 # ============================================================
-# Leer el gene set
+
+
+library(DESeq2)
+
+# Verificar que los valores son numericos
+# Firebrowse entrega character por el proceso de limpieza, hay que convertir
+TCGA_PRAD_filtrado_f_num <- apply(TCGA_PRAD_filtrado_f, 2, as.numeric)
+rownames(TCGA_PRAD_filtrado_f_num) <- rownames(TCGA_PRAD_filtrado_f)
+
+cat("Clase de los valores:", class(TCGA_PRAD_filtrado_f_num[1,1]), "\n")
+cat("Rango de valores:", range(TCGA_PRAD_filtrado_f_num, na.rm=TRUE), "\n")
+
+# DESeq2 requiere enteros - redondear
+TCGA_PRAD_filtrado_f_int <- round(TCGA_PRAD_filtrado_f_num)
+
+# Crear colData
+colData_prad <- data.frame(
+  condicion = rep("tumor", ncol(TCGA_PRAD_filtrado_f_int)),
+  row.names = colnames(TCGA_PRAD_filtrado_f_int)
+)
+
+# Crear objeto DESeq2
+dds_prad <- DESeqDataSetFromMatrix(
+  countData = TCGA_PRAD_filtrado_f_int,
+  colData   = colData_prad,
+  design    = ~ 1
+)
+
+# Estimar factores de tamaño y normalizar
+dds_prad <- estimateSizeFactors(dds_prad)
+
+# Obtener matriz normalizada
+TCGA_PRAD_norm_f <- counts(dds_prad, normalized = TRUE)
+
+cat("Dimensiones normalizadas:", dim(TCGA_PRAD_norm_f), "\n")
+cat("Primeros valores:\n")
+print(TCGA_PRAD_norm_f[1:3, 1:3])
+
+# Guardar
+saveRDS(TCGA_PRAD_norm_f,
+        "C:/Users/edenk/OneDrive/Pasantía Cáncer de Próstata/GSE229904/tablas/TCGA_PRAD_norm_f.rds")
+
+
+
+# ============================================================
+# PASO 5: Filtrar a los 356 genes HRD en TCGA_PRAD_norm_f
+# con rownames en formato ENSG
+# ============================================================
+
 # Leer el gene set
 gene_set_before <- readLines(
   "C:/Users/edenk/OneDrive/Pasantía Cáncer de Próstata/BRCAness/expHRD/data/FINAL_98_GENE_ENSG_ID_repo.csv"
 )
 
-
+# Ver estructura
 for (linea in gene_set_before) {
   partes <- unlist(strsplit(linea, ","))
   cat(" -", partes[1], ":", length(partes) - 1, "genes\n")
 }
 
-# Tomar SOLO la tercera fila (HRD_GENE_TOTAL)
-partes_total <- unlist(strsplit(gene_set_before[3], ","))
-genes_hrd <- partes_total[-1]  # sacar el nombre del set
-genes_hrd <- genes_hrd[genes_hrd != ""]
+# Tomar SOLO la tercera fila (HRD_GENE_TOTAL = 356 genes)
+partes_total  <- unlist(strsplit(gene_set_before[3], ","))
+genes_hrd     <- partes_total[-1]
+genes_hrd     <- genes_hrd[genes_hrd != ""]
+cat("\nGenes HRD extraidos (TOTAL):", length(genes_hrd), "\n")
 
-cat("\nGenes HRD extraidos (solo TOTAL):", length(genes_hrd), "\n")
-cat("Tienen formato ENSG?:", all(startsWith(genes_hrd, "ENSG")), "\n")
+# Separar ENSG de no-ENSG
+genes_hrd_ensg   <- genes_hrd[startsWith(genes_hrd, "ENSG")]
+genes_hrd_noensg <- genes_hrd[!startsWith(genes_hrd, "ENSG")]
+cat("Genes en formato ENSG:", length(genes_hrd_ensg), "\n")
+cat("Genes sin formato ENSG:", genes_hrd_noensg, "\n")
 
-# Ver cuales no tienen formato ENSG
-no_ensg <- genes_hrd[!startsWith(genes_hrd, "ENSG")]
-cat("Genes que NO tienen formato ENSG:\n")
-print(no_ensg)
-
-#Era de esperarse el gen LOC349196 no tiene formato ENS
-# Sacar LOC349196 y quedarse con los 355 que tienen formato ENSG
-genes_hrd_ensg <- genes_hrd[startsWith(genes_hrd, "ENSG")]
-cat("Genes con formato ENSG:", length(genes_hrd_ensg), "\n")
-
-# Convertir ENSG → SYMBOL
+# Convertir ENSG → EntrezID automatico
 library(org.Hs.eg.db)
 library(AnnotationDbi)
 
-simbolos_hrd <- mapIds(org.Hs.eg.db,
-                       keys      = genes_hrd_ensg,
-                       column    = "SYMBOL",
-                       keytype   = "ENSEMBL",
-                       multiVals = "first")
+entrez_hrd <- mapIds(org.Hs.eg.db,
+                     keys      = genes_hrd_ensg,
+                     column    = "ENTREZID",
+                     keytype   = "ENSEMBL",
+                     multiVals = "first")
 
-cat("Genes con simbolo encontrado:", sum(!is.na(simbolos_hrd)), "\n")
-cat("Genes SIN simbolo (NA):", sum(is.na(simbolos_hrd)), "\n")
+cat("\nGenes con EntrezID automatico:", sum(!is.na(entrez_hrd)), "\n")
+cat("Genes SIN EntrezID (NA):", sum(is.na(entrez_hrd)), "\n")
 
-# Ver cuales no se pudieron mapear
-no_mapeados <- names(simbolos_hrd[is.na(simbolos_hrd)])
-cat("ENSG sin simbolo:\n")
-print(no_mapeados)
+# Construir tabla de mapeo ENSG → EntrezID
+# incluyendo casos manuales y LOC349196
+mapeo <- data.frame(
+  ENSG     = c(names(entrez_hrd[!is.na(entrez_hrd)]),
+               "LOC349196",
+               "ENSG00000258647",   # LINC00930
+               "ENSG00000248569",   # CRSP89
+               "ENSG00000260335",   # LOC606724
+               "ENSG00000253771",   # TPTE2P1
+               "ENSG00000277925"),  # TERC
+  EntrezID = c(as.character(entrez_hrd[!is.na(entrez_hrd)]),
+               "349196", "100144604", "441089", "606724", "646405", "7012"),
+  stringsAsFactors = FALSE
+)
+
+# ENSG00000260176 se descarta: sin EntrezID en ninguna base de datos NI TAMPOCO AL BUSCARLOS EN EL SCRIPT DE LU.
+cat("\nTotal genes en mapeo:", nrow(mapeo), "\n")  # 354
+
+# Extraer EntrezID de cada rowname de la tabla normalizada
+entrez_en_tabla <- sapply(rownames(TCGA_PRAD_norm_f), function(x){
+  tail(unlist(strsplit(x, "\\|")), 1)
+})
+
+# Para cada gen del mapeo, encontrar su rowname en la tabla
+mapeo$rowname_tabla <- names(entrez_en_tabla)[match(mapeo$EntrezID, entrez_en_tabla)]
+
+cat("Genes presentes en tabla:", sum(!is.na(mapeo$rowname_tabla)), "\n")
+cat("Genes ausentes en tabla:", sum(is.na(mapeo$rowname_tabla)), "\n")
+
+# Filtrar y asignar ENSG como rownames directamente
+mapeo_presente <- mapeo[!is.na(mapeo$rowname_tabla), ]
+TCGA_PRAD_HRD_f <- TCGA_PRAD_norm_f[mapeo_presente$rowname_tabla, ]
+rownames(TCGA_PRAD_HRD_f) <- mapeo_presente$ENSG
+
+cat("\nDimensiones finales:", dim(TCGA_PRAD_HRD_f), "\n")
+cat("Primeros rownames (ENSG):\n")
+print(head(rownames(TCGA_PRAD_HRD_f), 5))
 
 
+# Guardar
+saveRDS(TCGA_PRAD_HRD_f,
+        "C:/Users/edenk/OneDrive/Pasantía Cáncer de Próstata/GSE229904/tablas/TCGA_PRAD_test_f.rds")
+cat("Guardado TCGA_PRAD_HRD_f.rds con", nrow(TCGA_PRAD_HRD_f), "genes y rownames ENSG\n")
 
 
+# Guardar tablas de calibración PRAD en la carpeta de expHRD
 
-
-#En total 7 genes no mapearon:
-#"ENSG00000260176"  → es el novel transcript que coincide con la vez pasada
-#"ENSG00000277925" → ?????????????????????????????????????????????
-#"ENSG00000258647" → tmb coincide con la vez pasada: symbol: LINC00930
-#"ENSG00000248569" →  tmb coincide con la vez pasada: symbol: CRSP89
-#"ENSG00000260335"  →  tmb coincide con la vez pasada: symbol: LOC606724
-#"ENSG00000253771" →  tmb coincide con la vez pasada: symbol: TPTE2P1
-#+ “LOC349196” →  tmb coincide con la vez pasada: symbol: LINC00965
-
-
-# Verificar cuales de los simbolos encontrados por tu companera estan en Xena
-simbolos_manuales <- c("LOC349196 ", "CRSP89", "LOC606724", "TPTE2P1", "LINC00965")
-cat("¿Cuales estan en Xena?\n")
-print(simbolos_manuales[simbolos_manuales %in% rownames(TCGA_PRAD_filtrado)])
-cat("¿Cuales NO estan en Xena?\n")
-print(simbolos_manuales[!simbolos_manuales %in% rownames(TCGA_PRAD_filtrado)])
-
-
-
-#BUSQUEDA DEL MATCH SYMBOL-ENSG:
-
-
-# ============================================================
-# PASO 5: Guardar
-# ============================================================
+# PRAD_HRD.csv — equivalente a OV_HRD.csv
 write.csv(
-  TCGA_PRAD_HRD,
-  "C:/Users/edenk/OneDrive/Pasantía Cáncer de Próstata/GSE229904/tablas/PRAD_DEG_test_simbolos.csv",
+  PRAD_HRD,
+  "C:/Users/edenk/OneDrive/Pasantía Cáncer de Próstata/BRCAness/expHRD/data/PRAD_HRD.csv",
   row.names = TRUE
 )
-cat("\nGuardado PRAD_DEG_test_simbolos.csv\n")
+cat("Guardado PRAD_HRD.csv\n")
+
+# TCGA_PRAD_test_f.csv — equivalente a TCGA_OV_DEG_test.ENSG.drop.csv
+write.csv(
+  TCGA_PRAD_test_f,
+  "C:/Users/edenk/OneDrive/Pasantía Cáncer de Próstata/BRCAness/expHRD/data/TCGA_PRAD_test_f.csv",
+  row.names = TRUE
+)
+cat("Guardado TCGA_PRAD_test_f.csv\n")

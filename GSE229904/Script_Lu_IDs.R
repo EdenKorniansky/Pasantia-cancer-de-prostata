@@ -61,3 +61,15 @@ tabla <- select(
 )
 
 write.csv(tabla, file = "C:/Users/edenk/OneDrive/Pasantía Cáncer de Próstata/GSE229904/tabla_guia_IDs")
+
+
+# Buscar ENSG00000277925 y ENSG00000260176 en la tabla de HGNC
+ensg_buscar <- c("ENSG00000277925", "ENSG00000260176")
+
+cat("=== Busqueda en HGNC ===\n")
+resultado_hgnc <- mapeo_final_hgnc[mapeo_final_hgnc$ENSEMBL %in% ensg_buscar, ]
+print(resultado_hgnc)
+
+cat("\n=== Busqueda en org.Hs.eg.db ===\n")
+resultado_orgdb <- tabla[tabla$ENSEMBL %in% ensg_buscar, ]
+print(resultado_orgdb)
